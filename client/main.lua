@@ -308,7 +308,8 @@ RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function()
 end)
 
 RegisterNetEvent('QBCore:Client:OnPlayerUnload', function()
-
+    clearRoute()
+    lib.hideTextUI()
     updateBlip()
     updateZone()
 end)
@@ -334,6 +335,7 @@ RegisterNetEvent('qbx_busjob:client:DoBusNpc', function()
         local PedSkin = math.random(1, #config.npcSkins[Gender])
         local model = joaat(config.npcSkins[Gender][PedSkin])
         lib.requestModel(model, 10000)
+        if table.type(QBX.PlayerData) == 'empty' then return end
         NpcData.Npc = CreatePed(3, model, sharedConfig.npcLocations.locations[route].x, sharedConfig.npcLocations.locations[route].y, sharedConfig.npcLocations.locations[route].z - 0.98, sharedConfig.npcLocations.locations[route].w, false, true)
         SetModelAsNoLongerNeeded(model)
         PlaceObjectOnGroundProperly(NpcData.Npc)
