@@ -54,7 +54,11 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
 
     local plate = locale('info.bus_plate') .. tostring(math.random(1000, 9999))
     SetVehicleNumberPlateText(veh, plate)
-    TriggerClientEvent('vehiclekeys:client:SetOwner', source, plate)
+    if GetResourceState('qbx_vehiclekeys') == 'started' then
+        exports.qbx_vehiclekeys:GiveKeys(source, veh)
+    else
+        TriggerClientEvent('vehiclekeys:client:SetOwner', source, plate)
+    end
     return netId
 end)
 
