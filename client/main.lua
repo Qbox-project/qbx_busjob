@@ -55,6 +55,16 @@ local function removeNPCBlip()
     end
 end
 
+local function clearRoute()
+    removeNPCBlip()
+    if pickupZone then
+        pickupZone:remove()
+        pickupZone = nil
+    end
+    if NpcData.Npc then DeletePed(NpcData.Npc) end
+    resetNpcTask()
+end
+
 local function updateBlip()
     if table.type(QBX.PlayerData) == 'empty' or (QBX.PlayerData.job.name ~= "bus" and busBlip) then
         removeBusBlip()
@@ -216,10 +226,9 @@ local function updateZone()
                                 if cache.vehicle then
                                     BusData.Active = false
                                     DeleteVehicle(cache.vehicle)
-                                    removeNPCBlip()
+                                    clearRoute()
                                     lib.hideTextUI()
                                     shownTextUI = false
-                                    resetNpcTask()
                                     break
                                 end
                             else
@@ -343,7 +352,7 @@ RegisterNetEvent('qbx_busjob:client:DoBusNpc', function()
             coords = vec3(sharedConfig.npcLocations.locations[route].x, sharedConfig.npcLocations.locations[route].y, sharedConfig.npcLocations.locations[route].z),
             radius = 5,
             debug = config.debugPoly,
-            onEnter = function()
+            onEnter = function(self)
                 inRange = true
                 if not shownTextUI then
                     lib.showTextUI(locale('info.busstop_text'))
@@ -352,6 +361,7 @@ RegisterNetEvent('qbx_busjob:client:DoBusNpc', function()
                 CreateThread(function()
                     repeat
                         Wait(0)
+                        if pickupZone ~= self then return end
                         if IsControlJustPressed(0, 38) then
                             local maxSeats, freeSeat = GetVehicleModelNumberOfSeats(GetEntityModel(cache.vehicle))
 
@@ -368,6 +378,7 @@ RegisterNetEvent('qbx_busjob:client:DoBusNpc', function()
                             FreezeEntityPosition(NpcData.Npc, false)
                             TaskEnterVehicle(NpcData.Npc, cache.vehicle, -1, freeSeat, 1.0, 0)
                             Wait(3000)
+                            if pickupZone ~= self then return end
                             lib.notify({
                                 title = locale('info.bus_job'),
                                 description = locale('info.goto_busstop'),
