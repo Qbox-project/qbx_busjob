@@ -187,12 +187,13 @@ local function busGarage()
 end
 
 local function updateZone()
-    if vehicleZone then
+    local isBusDriver = table.type(QBX.PlayerData) ~= 'empty' and QBX.PlayerData.job.name == 'bus'
+    if vehicleZone and not isBusDriver then
         vehicleZone:remove()
         vehicleZone = nil
     end
 
-    if table.type(QBX.PlayerData) == 'empty' or QBX.PlayerData.job.name ~= 'bus' then return end
+    if vehicleZone or not isBusDriver then return end
 
     local inRange = false
     local shownTextUI = false
@@ -201,11 +202,17 @@ local function updateZone()
         coords = sharedConfig.location.xyz,
         radius = 5,
         debug = config.debugPoly,
-        onEnter = function()
+        onEnter = function(self)
             inRange = true
             CreateThread(function()
                 repeat
                     Wait(0)
+                    if vehicleZone ~= self then
+                        if shownTextUI then lib.hideTextUI() end
+                        return
+                    end
+                    if not inRange then return end
+
                     if not isPlayerVehicleABus() then
                         if not shownTextUI then
                             lib.showTextUI(locale('info.bus_job_vehicles'))
@@ -246,7 +253,6 @@ local function updateZone()
         onExit = function()
             shownTextUI = false
             inRange = false
-            Wait(1000)
             lib.hideTextUI()
         end
     })
