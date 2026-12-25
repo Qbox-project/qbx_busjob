@@ -40,8 +40,12 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
     if busesSpawning[source] or activeBus and getBus(activeBus) then return end
 
     busesSpawning[source] = true
-    local netId = qbx.spawnVehicle({ model = model, spawnSource = sharedConfig.location, warp = ped })
+    local success, netId = pcall(qbx.spawnVehicle, { model = model, spawnSource = sharedConfig.location, warp = ped })
     busesSpawning[source] = nil
+    if not success then
+        lib.print.error(netId)
+        return
+    end
     if not netId or netId == 0 then return end
 
     local veh = NetworkGetEntityFromNetworkId(netId)
