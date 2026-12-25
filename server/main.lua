@@ -58,7 +58,7 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
 
     local activeBus = activeBuses[source]
     local oldBus = activeBus and getBus(activeBus)
-    if oldBus and not canReplace(oldBus) then return false end
+    if oldBus and activeBus.spawned and not canReplace(oldBus) then return false end
 
     busesSpawning[source] = true
     if oldBus and activeBus.spawned then DeleteEntity(oldBus) end
@@ -88,6 +88,7 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
         nextPayment = 0
     }
 
+    Entity(veh).state:set('isJobBus', true, true)
     local plate = locale('info.bus_plate') .. tostring(math.random(1000, 9999))
     SetVehicleNumberPlateText(veh, plate)
     if GetResourceState('qbx_vehiclekeys') == 'started' then
