@@ -6,6 +6,7 @@ local busBlip = nil
 local vehicleZone
 local deliverZone
 local pickupZone
+local isTakingBus = false
 
 local NpcData = {
     Active = false,
@@ -200,7 +201,13 @@ local function updateZone()
     if vehicleZone or not isBusDriver then return end
 
     local inRange = false
-    local shownTextUI = false
+    local shownText
+    local function showText(text)
+        if text == shownText then return end
+        shownText = text
+        if text then lib.showTextUI(text) else lib.hideTextUI() end
+    end
+
     vehicleZone = lib.zones.sphere({
         name = "qbx_busjob_bus_main",
         coords = sharedConfig.location.xyz,
@@ -211,35 +218,20 @@ local function updateZone()
             CreateThread(function()
                 repeat
                     Wait(0)
-                    if vehicleZone ~= self then
-                        if shownTextUI then lib.hideTextUI() end
-                        return
-                    end
+                    if vehicleZone ~= self then return showText() end
                     if not inRange then return end
 
-                    if not isJobBus() and not (NpcData.Active and isPlayerVehicleABus()) then
-                        if not shownTextUI then
-                            lib.showTextUI(locale('info.bus_job_vehicles'))
-                            shownTextUI = true
-                        end
-                        if IsControlJustReleased(0, 38) then
-                            busGarage()
-                            lib.hideTextUI()
-                            shownTextUI = false
-                            break
-                        end
+                    if isTakingBus or lib.getOpenContextMenu() == 'qbx_busjob_open_garage_context_menu' then
+                        showText()
+                    elseif not isJobBus() and not (NpcData.Active and isPlayerVehicleABus()) then
+                        showText(locale('info.bus_job_vehicles'))
+                        if IsControlJustReleased(0, 38) then busGarage() end
                     else
-                        if not shownTextUI then
-                            lib.showTextUI(locale('info.bus_stop_work'))
-                            shownTextUI = true
-                        end
+                        showText(locale('info.bus_stop_work'))
                         if IsControlJustReleased(0, 38) then
                             if not NpcData.Active or NpcData.Active and not NpcData.NpcTaken then
                                 if isJobBus() then DeleteVehicle(cache.vehicle) end
                                 clearRoute()
-                                lib.hideTextUI()
-                                shownTextUI = false
-                                break
                             else
                                 lib.notify({
                                     title = locale('info.bus_job'),
@@ -253,9 +245,8 @@ local function updateZone()
             end)
         end,
         onExit = function()
-            shownTextUI = false
+            showText()
             inRange = false
-            lib.hideTextUI()
         end
     })
 end
@@ -263,7 +254,9 @@ end
 -- onExit()
 
 RegisterNetEvent("qbx_busjob:client:TakeVehicle", function(data)
+    isTakingBus = true
     local netId, routeIndex = lib.callback.await('qbx_busjob:server:spawnBus', false, data.model)
+    isTakingBus = false
     if netId == false then
         lib.notify({
             title = locale('info.bus_job'),
