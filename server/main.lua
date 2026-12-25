@@ -72,7 +72,8 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
 
     local veh = NetworkGetEntityFromNetworkId(netId)
     if not veh or veh == 0 then return end
-    if not exports.qbx_core:GetPlayer(source) then
+    local currentPlayer = exports.qbx_core:GetPlayer(source)
+    if not currentPlayer or currentPlayer.PlayerData.citizenid ~= player.PlayerData.citizenid then
         DeleteEntity(veh)
         return
     end
@@ -129,10 +130,16 @@ RegisterNetEvent('qbx_busjob:server:NpcPay', function()
     player.Functions.AddMoney('cash', payment)
 end)
 
-AddEventHandler('playerDropped', function()
-    local bus = activeBuses[source]
+local function removeBus(playerId)
+    local bus = activeBuses[playerId]
     if bus and bus.spawned and getBus(bus) then DeleteEntity(bus.entity) end
-    activeBuses[source] = nil
+    activeBuses[playerId] = nil
+end
+
+AddEventHandler('qbx_core:server:playerLoggedOut', removeBus)
+
+AddEventHandler('playerDropped', function()
+    removeBus(source)
     busesSpawning[source] = nil
 end)
 
