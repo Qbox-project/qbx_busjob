@@ -18,6 +18,12 @@ local function isWorkBus(model)
     return isAllowedModel(model) or model == joaat('dynasty')
 end
 
+local function getBus(bus)
+    local vehicle = NetworkGetEntityFromNetworkId(bus.netId)
+    -- network ids and handles are both reused, but not as the same pair
+    if vehicle == bus.entity and DoesEntityExist(vehicle) then return vehicle end
+end
+
 local function getNearbyStop(coords)
     for i = 1, #sharedConfig.npcLocations.locations do
         if #(coords - sharedConfig.npcLocations.locations[i].xyz) <= 20.0 then return i end
@@ -31,7 +37,7 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
     if #(GetEntityCoords(ped) - sharedConfig.location.xyz) > 7.5 then return end
 
     local activeBus = activeBuses[source]
-    if busesSpawning[source] or activeBus and DoesEntityExist(activeBus.entity) then return end
+    if busesSpawning[source] or activeBus and getBus(activeBus) then return end
 
     busesSpawning[source] = true
     local netId = qbx.spawnVehicle({ model = model, spawnSource = sharedConfig.location, warp = ped })
@@ -46,6 +52,7 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
     end
 
     activeBuses[source] = {
+        netId = netId,
         entity = veh,
         spawned = true,
         routeIndex = 1,
@@ -72,11 +79,11 @@ RegisterNetEvent('qbx_busjob:server:NpcPay', function()
     if vehicle == 0 or GetPedInVehicleSeat(vehicle, -1) ~= ped then return end
 
     local bus = activeBuses[src]
-    if not bus or not DoesEntityExist(bus.entity) then
+    if not bus or not getBus(bus) then
         local stopIndex = getNearbyStop(GetEntityCoords(ped))
         if not stopIndex or not isWorkBus(GetEntityModel(vehicle)) then return end
 
-        bus = { entity = vehicle, routeIndex = stopIndex, nextPayment = 0 }
+        bus = { netId = NetworkGetNetworkIdFromEntity(vehicle), entity = vehicle, routeIndex = stopIndex, nextPayment = 0 }
         activeBuses[src] = bus
     end
     if bus.entity ~= vehicle or os.time() < bus.nextPayment then return end
@@ -96,7 +103,7 @@ end)
 
 AddEventHandler('playerDropped', function()
     local bus = activeBuses[source]
-    if bus and bus.spawned and DoesEntityExist(bus.entity) then DeleteEntity(bus.entity) end
+    if bus and bus.spawned and getBus(bus) then DeleteEntity(bus.entity) end
     activeBuses[source] = nil
     busesSpawning[source] = nil
 end)
@@ -105,6 +112,6 @@ AddEventHandler('onResourceStop', function(resourceName)
     if resourceName ~= GetCurrentResourceName() then return end
 
     for _, bus in pairs(activeBuses) do
-        if bus.spawned and DoesEntityExist(bus.entity) then DeleteEntity(bus.entity) end
+        if bus.spawned and getBus(bus) then DeleteEntity(bus.entity) end
     end
 end)
