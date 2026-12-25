@@ -106,6 +106,14 @@ local function isJobBus()
     return cache.vehicle and Entity(cache.vehicle).state.isJobBus
 end
 
+local function getFreeSeat()
+    if not isPlayerVehicleABus() then return end
+
+    for seat = GetVehicleModelNumberOfSeats(GetEntityModel(cache.vehicle)) - 1, 0, -1 do
+        if IsVehicleSeatFree(cache.vehicle, seat) then return seat end
+    end
+end
+
 local function nextStop()
     route = route <= (max - 1) and route + 1 or 1
 end
@@ -141,7 +149,7 @@ local function getDeliveryLocation()
                 repeat
                     Wait(0)
                     if deliverZone ~= self then return end
-                    if IsControlJustPressed(0, 38) then
+                    if IsControlJustPressed(0, 38) and isPlayerVehicleABus() then
                         TaskLeaveVehicle(NpcData.Npc, cache.vehicle, 0)
                         SetEntityAsMissionEntity(NpcData.Npc, false, true)
                         SetEntityAsNoLongerNeeded(NpcData.Npc)
@@ -365,18 +373,8 @@ RegisterNetEvent('qbx_busjob:client:DoBusNpc', function()
                     repeat
                         Wait(0)
                         if pickupZone ~= self then return end
-                        if IsControlJustPressed(0, 38) then
-                            local maxSeats, freeSeat = GetVehicleModelNumberOfSeats(GetEntityModel(cache.vehicle))
-
-                            for i = maxSeats - 1, 0, -1 do
-                                if IsVehicleSeatFree(cache.vehicle, i) then
-                                    freeSeat = i
-                                    break
-                                end
-                            end
-
-                            if not freeSeat then return end
-
+                        local freeSeat = IsControlJustPressed(0, 38) and getFreeSeat()
+                        if freeSeat then
                             ClearPedTasksImmediately(NpcData.Npc)
                             FreezeEntityPosition(NpcData.Npc, false)
                             TaskEnterVehicle(NpcData.Npc, cache.vehicle, -1, freeSeat, 1.0, 0)
