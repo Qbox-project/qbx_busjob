@@ -19,10 +19,6 @@ local NpcData = {
     CountDown = 180
 }
 
-local BusData = {
-    Active = false,
-}
-
 -- Functions
 local function resetNpcTask()
     NpcData = {
@@ -60,6 +56,10 @@ local function clearRoute()
     if pickupZone then
         pickupZone:remove()
         pickupZone = nil
+    end
+    if deliverZone then
+        deliverZone:remove()
+        deliverZone = nil
     end
     if NpcData.Npc then DeletePed(NpcData.Npc) end
     resetNpcTask()
@@ -126,7 +126,7 @@ local function getDeliveryLocation()
         coords = vec3(sharedConfig.npcLocations.locations[route].x, sharedConfig.npcLocations.locations[route].y, sharedConfig.npcLocations.locations[route].z),
         radius = 5,
         debug = config.debugPoly,
-        onEnter = function()
+        onEnter = function(self)
             inRange = true
             if not shownTextUI then
                 lib.showTextUI(locale('info.busstop_text'))
@@ -135,6 +135,7 @@ local function getDeliveryLocation()
             CreateThread(function()
                 repeat
                     Wait(0)
+                    if deliverZone ~= self then return end
                     if IsControlJustPressed(0, 38) then
                         TaskLeaveVehicle(NpcData.Npc, cache.vehicle, 0)
                         SetEntityAsMissionEntity(NpcData.Npc, false, true)
@@ -224,7 +225,6 @@ local function updateZone()
                         if IsControlJustReleased(0, 38) then
                             if not NpcData.Active or NpcData.Active and not NpcData.NpcTaken then
                                 if cache.vehicle then
-                                    BusData.Active = false
                                     DeleteVehicle(cache.vehicle)
                                     clearRoute()
                                     lib.hideTextUI()
@@ -255,7 +255,8 @@ end
 -- onExit()
 
 RegisterNetEvent("qbx_busjob:client:TakeVehicle", function(data)
-    if BusData.Active then
+    local netId, routeIndex = lib.callback.await('qbx_busjob:server:spawnBus', false, data.model)
+    if netId == false then
         lib.notify({
             title = locale('info.bus_job'),
             description = locale('error.one_bus_active'),
@@ -264,7 +265,6 @@ RegisterNetEvent("qbx_busjob:client:TakeVehicle", function(data)
         return
     end
 
-    local netId = lib.callback.await('qbx_busjob:server:spawnBus', false, data.model)
     Wait(300)
     if not netId or netId == 0 or not NetworkDoesEntityExistWithNetworkId(netId) then
         lib.notify({
@@ -287,8 +287,8 @@ RegisterNetEvent("qbx_busjob:client:TakeVehicle", function(data)
 
     SetVehicleFuelLevel(veh, 100.0)
     SetVehicleEngineOn(veh, true, true, false)
-    BusData.Active = true
-    route = 1
+    clearRoute()
+    route = routeIndex
     lib.hideContext()
     TriggerEvent('qbx_busjob:client:DoBusNpc')
 end)

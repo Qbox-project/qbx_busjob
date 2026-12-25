@@ -24,6 +24,26 @@ local function getBus(bus)
     if vehicle == bus.entity and DoesEntityExist(vehicle) then return vehicle end
 end
 
+local function isWreck(vehicle)
+    local engine, tank = GetVehicleEngineHealth(vehicle), GetVehiclePetrolTankHealth(vehicle)
+    -- a dead engine reads 0, but both values also do until a client has reported them
+    return engine < 0 or tank < 0 or engine == 0 and tank > 0
+end
+
+local function isOccupied(vehicle)
+    for seat = -1, 15 do
+        if GetPedInVehicleSeat(vehicle, seat) ~= 0 then return true end
+    end
+
+    return false
+end
+
+local function canReplace(vehicle)
+    if isOccupied(vehicle) then return false end
+
+    return isWreck(vehicle) or #(GetEntityCoords(vehicle) - sharedConfig.location.xyz) > 50.0
+end
+
 local function getNearbyStop(coords)
     for i = 1, #sharedConfig.npcLocations.locations do
         if #(coords - sharedConfig.npcLocations.locations[i].xyz) <= 20.0 then return i end
@@ -34,12 +54,14 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
     local player = exports.qbx_core:GetPlayer(source)
     local ped = GetPlayerPed(source)
     if not player or player.PlayerData.job.name ~= 'bus' or ped == 0 or not isAllowedModel(model) then return end
-    if #(GetEntityCoords(ped) - sharedConfig.location.xyz) > 7.5 then return end
+    if busesSpawning[source] or #(GetEntityCoords(ped) - sharedConfig.location.xyz) > 7.5 then return end
 
     local activeBus = activeBuses[source]
-    if busesSpawning[source] or activeBus and getBus(activeBus) then return end
+    local oldBus = activeBus and getBus(activeBus)
+    if oldBus and not canReplace(oldBus) then return false end
 
     busesSpawning[source] = true
+    if oldBus and activeBus.spawned then DeleteEntity(oldBus) end
     local success, netId = pcall(qbx.spawnVehicle, { model = model, spawnSource = sharedConfig.location, warp = ped })
     busesSpawning[source] = nil
     if not success then
@@ -55,11 +77,13 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
         return
     end
 
+    -- the route goes on, or the first stop could be paid again with every new bus
+    local routeIndex = oldBus and activeBus.routeIndex or 1
     activeBuses[source] = {
         netId = netId,
         entity = veh,
         spawned = true,
-        routeIndex = 1,
+        routeIndex = routeIndex,
         nextPayment = 0
     }
 
@@ -70,7 +94,7 @@ lib.callback.register('qbx_busjob:server:spawnBus', function(source, model)
     else
         TriggerClientEvent('vehiclekeys:client:SetOwner', source, plate)
     end
-    return netId
+    return netId, routeIndex
 end)
 
 RegisterNetEvent('qbx_busjob:server:NpcPay', function()
