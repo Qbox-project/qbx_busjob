@@ -101,6 +101,10 @@ local function isPlayerVehicleABus()
     return false
 end
 
+local function isJobBus()
+    return cache.vehicle and Entity(cache.vehicle).state.isJobBus
+end
+
 local function nextStop()
     route = route <= (max - 1) and route + 1 or 1
 end
@@ -213,7 +217,7 @@ local function updateZone()
                     end
                     if not inRange then return end
 
-                    if not isPlayerVehicleABus() then
+                    if not isJobBus() and not (NpcData.Active and isPlayerVehicleABus()) then
                         if not shownTextUI then
                             lib.showTextUI(locale('info.bus_job_vehicles'))
                             shownTextUI = true
@@ -231,13 +235,11 @@ local function updateZone()
                         end
                         if IsControlJustReleased(0, 38) then
                             if not NpcData.Active or NpcData.Active and not NpcData.NpcTaken then
-                                if cache.vehicle then
-                                    DeleteVehicle(cache.vehicle)
-                                    clearRoute()
-                                    lib.hideTextUI()
-                                    shownTextUI = false
-                                    break
-                                end
+                                if isJobBus() then DeleteVehicle(cache.vehicle) end
+                                clearRoute()
+                                lib.hideTextUI()
+                                shownTextUI = false
+                                break
                             else
                                 lib.notify({
                                     title = locale('info.bus_job'),
